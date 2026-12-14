@@ -1,0 +1,13 @@
+{
+  "name": "uf-park-widget-cp",
+  "version": "1.0.0",
+  "description": "UF Health park + cherry-pick merge widget for the WxCC Agent Desktop (no conference bridge)",
+  "scripts": {
+    "build": "esbuild src/uf-park-widget-cp.js --bundle --format=iife --target=es2019 --charset=ascii --minify --legal-comments=eof --outfile=dist/uf-park-widget-cp.js"
+  },
+  "license": "ISC",
+  "dependencies": {
+    "@wxcc-desktop/sdk": "^3.0.1",
+    "esbuild": "^0.28.2"
+  }
+}

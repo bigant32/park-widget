@@ -1,0 +1,42 @@
+<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#ddd">
+<script>
+window.AGENTX_SERVICE={}; window.calls=[]; window.apiDown=false;
+// fake Webex Calling line for the operator
+window.wxc={ items:[{id:'c-oncall', personality:'terminator', state:'connected', remoteParty:{number:'+13525550110'}}],
+  answerFail:false, confFail:false, patientArrives:true, arriveMs:2000, listFail:false };
+window.__UF_PARK_SDK_MOCK__={ config:{init(){}}, actions:{async getToken(){return 'tok-desktop';}},
+ dialer:{async updateCadVariables(p){calls.push(['cad',p]);
+   const a=p.data.attributes;
+   // simulate FL_PARK_HOLD: when ParkJoin is set, the patient rings ParkJoinTo after arriveMs
+   if(a.ParkJoin && wxc.patientArrives){ const pt=wxc.nextPatient||{id:'c-pat', number:'+13525550142'};
+     setTimeout(()=>{ wxc.items.push({id:pt.id, personality:'terminator', state:'alerting', remoteParty:{number:pt.number}}); calls.push(['flow-blindTransfer', a.ParkJoinTo, pt.id]); }, wxc.arriveMs); } }},
+ agentContact:{ addEventListener(){}, SERVICE:{ webexCalling:{ getAccessTokenFunc(){ return 'tok-calling'; } } },
+  async blindTransferV2(p){calls.push(['blindTransferV2',p]);} }};
+window.fetch = async (url, opt={}) => {
+  const m=(opt.method||'GET'); const body=opt.body?JSON.parse(opt.body):null;
+  calls.push(['fetch', m+' '+url.replace('https://api.wxcc-us1.cisco.com','').replace('https://webexapis.com/v1',''), (opt.headers||{}).Authorization, body]);
+  if (url.startsWith('https://webexapis.com')) {
+    if (url.endsWith('/telephony/calls')) { if (wxc.listFail) return new Response('nope',{status:403}); return new Response(JSON.stringify({items:wxc.items}),{status:200}); }
+    if (url.endsWith('/answer')) { if (wxc.answerFail) return new Response('device does not support answer',{status:409});
+      wxc.items.forEach(c=>{ if(c.id===body.callId) c.state='connected'; else if(c.state==='connected') c.state='held'; }); return new Response(null,{status:204}); }
+    if (url.endsWith('/conference')) { if (wxc.confFail) return new Response('conf error',{status:500}); return new Response(null,{status:204}); }
+    if (url.endsWith('/transfer')) { wxc.items = wxc.items.filter(c=>c.id!==body.callId1 && c.id!==body.callId2); return new Response(null,{status:204}); }
+    return new Response('{}',{status:404});
+  }
+  if (window.apiDown) return new Response('{}', {status:503});
+  if (url.includes('/assign')) return new Response('', {status:202});
+  const now = Date.now();
+  return new Response(JSON.stringify({data:[
+    {id:'int-pat-1', attributes:{status:'queued', origin:'+13525550142', createdTime: now-120000, queue:{id:'q-park', name:'Q_PARK_HOLD'}}},
+    {id:'int-pat-9', attributes:{status:'queued', origin:'+13525550177', createdTime: now-300000, queue:{id:'q-park', name:'Q_PARK_HOLD'}}},
+    {id:'int-other', attributes:{status:'queued', origin:'+13525550000', createdTime: now, queue:{id:'q-ops', name:'Q_OPS'}}},
+    {id:'int-done', attributes:{status:'assigned', origin:'+13525550001', createdTime: now, queue:{id:'q-park', name:'Q_PARK_HOLD'}}} ]}), {status:200});
+};
+</script>
+<div style="width:580px;background:#fff"><uf-park-widget-cp id="w" park-target="ep-park-hold" auto-merge="on" join-timeout-sec="8"
+ wxcc-api-base="https://api.wxcc-us1.cisco.com" park-queue-id="q-park"
+ operators='[{"agentId":"agent-1","name":"OPER01","directLine":"+13525550100","extension":"10031"}]'></uf-park-widget-cp></div>
+<script src="../dist/uf-park-widget-cp.js"></script>
+<script>const w=document.getElementById('w'); localStorage.clear(); w.agentId='agent-1'; w.agentName='OPER01';
+w.task={interactionId:'int-pat-1', ani:'+13525550142', callAssociatedData:{}};</script>
+</body></html>
